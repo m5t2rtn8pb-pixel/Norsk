@@ -14,40 +14,36 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1d25;--card:#172a34;--fg:#e6eef1;--dim:#9db2bd;--line:#2c4350;--accent:#7cc0df;--on:#0f1d25;--good:#6fd3a0;--bad:#f08c8c;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0f1d25;--card:#172a34;--fg:#e6eef1;--dim:#9db2bd;--line:#2c4350;--accent:#7cc0df;--on:#0f1d25;--good:#6fd3a0;--bad:#f08c8c;color-scheme:dark}
 body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
-main{max-width:620px;margin:auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+main{max-width:620px;margin:auto;padding-block:10px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:8px}
 h1{margin:0;font-size:26px}
 button,select,input,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .on,.primary{background:var(--accent);color:var(--on);border-color:var(--accent)}
-#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#tabs button{padding-inline:4px}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#tabs button{padding:6px 4px}
 .letters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.letters button{min-width:48px;min-height:48px;font-size:22px}
 .typed{font-size:30px;font-weight:700;min-height:44px;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:2px}
-canvas{width:100%;height:200px;background:var(--card);border:2px dashed var(--line);border-radius:12px;touch-action:none;cursor:crosshair}
+canvas{width:100%;height:140px;box-sizing:border-box;background:var(--card);border:2px dashed var(--line);border-radius:12px;touch-action:none;cursor:crosshair}
 .sent{font-style:italic;font-size:19px}.good{color:var(--good)}.bad{color:var(--bad)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.tiles div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}.tiles b{display:block;font-size:24px}
 .days{display:flex;gap:3px;align-items:flex-end;height:110px}.days>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%}.days i{display:block;background:var(--good)}.days i+i{background:var(--bad)}
 .grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}.grid button{padding:6px 0;font-size:13px}
 .grid .l1{border:3px solid var(--good)}.grid .l2{border:3px dashed var(--accent)}.grid .l3{border:3px double var(--bad)}
 h2{font-size:18px;margin:16px 0 8px}
+.opt{display:grid;grid-template-columns:1fr 1fr;gap:8px}.opt select{min-width:0;width:100%;padding:5px 6px;font-size:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:0}
 .dim{color:var(--dim);font-size:14px}
 progress{width:100%;height:8px;accent-color:var(--accent)}
-#card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px 16px;text-align:center;min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:12px}
-.word{font-size:34px;font-weight:700;overflow-wrap:anywhere}.ans{font-size:22px;color:var(--accent)}
+#card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.word{font-size:28px;font-weight:700;overflow-wrap:anywhere}.ans{font-size:22px;color:var(--accent)}
 .opts{display:grid;gap:8px}.right{border:2px solid var(--good);color:var(--good)}.wrong{border:2px solid var(--bad);color:var(--bad)}
 ul{list-style:none;margin:0;padding:0}li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}li span{flex:1;min-width:0;overflow-wrap:anywhere}
 textarea{width:100%;box-sizing:border-box;height:80px}
 details>*+*{margin-top:10px}
 </style>
 <main>
-<h1>2000 norske ord</h1>
-<div class="row"><select id="user" aria-label="Profile"></select></div>
 <div><progress id="bar" max="2000" value="0"></progress><div class="dim" id="stats"></div></div>
 <nav id="tabs"></nav>
-<select id="lang" aria-label="Translation language"><option value="0">English</option><option value="1">Deutsch</option><option value="2">Tiếng Việt</option></select>
-<select id="src" aria-label="What to practise"><option value="study">Learn new words and review</option><option value="mix">Train: difficult words, all practised</option><option value="les">Train: difficult lessons first</option></select>
-<div class="row"><select id="cat" aria-label="Words"></select><select id="dir" aria-label="Direction"><option value="0">Norwegian first</option><option value="1">Translation first</option></select></div>
-<select id="pen" aria-label="Writing input"><option value="pen">Write with pen or finger</option><option value="key">Type the answer (checked automatically)</option></select>
+<div class="opt"><select id="user" aria-label="Profile"></select><select id="lang" aria-label="Translation language"><option value="0">English</option><option value="1">Deutsch</option><option value="2">Tiếng Việt</option></select><select id="src" aria-label="What to practise"><option value="study">Learn and review</option><option value="mix">Train difficult words</option><option value="les">Train difficult lessons</option></select><select id="cat" aria-label="Words"></select><select id="dir" aria-label="Direction"><option value="0">Norwegian first</option><option value="1">Translation first</option></select><select id="pen" aria-label="Writing input"><option value="pen">Write with pen</option><option value="key">Type the answer</option></select></div>
 <input id="q" type="search" placeholder="Search Norwegian or translation" aria-label="Search" hidden>
 <div id="view"></div>
 <details><summary>Profiles, voice and settings</summary>
@@ -126,8 +122,8 @@ function reveal(box,i){const s=W[i][5];box.append(el('div','ans',nw(i)+' · '+tr
 const[r,w]=rw(i);const row=el('div','row');row.append(btn('▶ Word',()=>say(nw(i))));if(s)row.append(btn('▶ Sentence',()=>say(s)));box.append(row,el('div','dim','Right '+r+' · Wrong '+w));}
 const speakAnswer=i=>{if($('auto').checked){clearTimeout(timer);timer=setTimeout(()=>say(nw(i),W[i][5]),350)}};
 function finish(i,ok,v){cur.open=true;sound(ok);grade(i,ok);const c=$('card');
-c.append(el('div','word '+(ok?'good':'bad'),ok?'✓ Right':'✗ Wrong'));reveal(c,i);speakAnswer(i);const n=btn('Next',()=>render(),'primary');v.append(n);n.focus({preventScroll:true})}
-function selfGrade(i,v){const r=el('div','row');r.append(btn("✗ Didn't know",()=>{sound(false);grade(i,false);render()}),btn('✓ Knew it',()=>{sound(true);grade(i,true);render()},'primary'));v.append(r)}
+c.append(el('div','word '+(ok?'good':'bad'),ok?'✓ Right':'✗ Wrong'));reveal(c,i);speakAnswer(i);const n=btn('Next',()=>render(),'primary');v.append(n);n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'})}
+function selfGrade(i,v){const r=el('div','row');r.append(btn("✗ Didn't know",()=>{sound(false);grade(i,false);render()}),btn('✓ Knew it',()=>{sound(true);grade(i,true);render()},'primary'));v.append(r);r.scrollIntoView({block:'nearest'})}
 const norm=s=>s.toLowerCase().normalize('NFC').replace(/[?!.,]/g,'').replace(/\s+/g,' ').trim().replace(/^å (?=.)/,'');
 function render(extra){clearTimeout(timer);if(syn)syn.cancel();head();const v=$('view');v.innerHTML='';cur=null;
 const study=mode!=='List'&&mode!=='Stats';
@@ -136,7 +132,7 @@ $('dir').hidden=!(mode==='Cards'||mode==='Quiz');$('pen').hidden=mode!=='Write';
 v.style.display='flex';v.style.flexDirection='column';v.style.gap='10px';
 if(mode==='List')return list();if(mode==='Stats')return statsPage();
 const i=pick(extra),c=el('div');c.id='card';v.append(c);
-if(i===null){if($('src').value!=='study'){c.append(el('div','word','Nothing to train yet'),el('div','dim','Practise some words with "Learn new words and review" first.'));return}
+if(i===null){if($('src').value!=='study'){c.append(el('div','word','Nothing to train yet'),el('div','dim','Practise some words with "Learn and review" first.'));return}
 c.append(el('div','word','Ferdig!'),el('div','dim','Done for now. Reviews will come back later.'));
 const cv=$('cat').value;if(cv[0]==='l'){c.append(btn('Repeat this lesson',()=>{retry=pool().map((i,k)=>({i,at:k}));retry.forEach(x=>x.at=0);render()},'primary'));
 if(+cv.slice(1)<NL-1)c.append(btn('Next lesson',()=>{setScope('l'+(+cv.slice(1)+1))}))}
@@ -200,7 +196,7 @@ const g2=el('optgroup');g2.label='Themes';CATS.forEach((c,i)=>g2.append(new Opti
 const SEL={lang:'0',src:'study',cat:'a',dir:'0',pen:'pen',rate:'0.85',newn:'20'},CHK=['art','auto','fx'];
 function load(){S=DB.profiles[DB.cur];Object.assign(S,Object.assign(blank(),S));
 for(const k in SEL)$(k).value=S.set[k]??SEL[k];CHK.forEach(k=>$(k).checked=S.set[k]??true);
-$('user').innerHTML='';Object.keys(DB.profiles).forEach(n=>$('user').append(new Option('Profile: '+n,n)));$('user').value=DB.cur;
+$('user').innerHTML='';Object.keys(DB.profiles).forEach(n=>$('user').append(new Option(n,n)));$('user').value=DB.cur;
 $('udel').textContent='Delete profile';$('udel').disabled=Object.keys(DB.profiles).length<2;reset();voices();render()}
 ['lang','src','cat','dir','pen'].forEach(k=>$(k).onchange=()=>{S.set[k]=$(k).value;save();reset();render()});
 ['voice','rate','newn'].forEach(k=>$(k).onchange=()=>{S.set[k]=$(k).value;save()});

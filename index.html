@@ -134,12 +134,12 @@ c.append(el('div','word '+(ok?'good':'bad'),ok?'✓ Right':'✗ Wrong'));reveal(
 function selfGrade(i,v){const r=el('div','row');r.append(btn("✗ Didn't know",()=>{sound(false);grade(i,false);render()}),btn('✓ Knew it',()=>{sound(true);grade(i,true);render()},'primary'));v.append(r);r.scrollIntoView({block:'nearest'})}
 const norm=s=>s.toLowerCase().normalize('NFC').replace(/[?!.,]/g,'').replace(/\s+/g,' ').trim().replace(/^å (?=.)/,'');
 function render(extra){clearTimeout(timer);if(syn)syn.cancel();head();const v=$('view');v.innerHTML='';cur=null;
-const study=mode!=='List'&&mode!=='Stats';
-$('q').hidden=mode!=='List';$('src').hidden=!study;$('cat').hidden=mode==='Stats'||(study&&$('src').value==='les');
-$('dir').hidden=!(mode==='Cards'||mode==='Quiz');$('pen').hidden=mode!=='Write';
-document.body.classList.toggle('writing',mode==='Write'&&$('pen').value==='pen');getSelection()?.removeAllRanges();
+const study=mode!=='List'&&mode!=='Stats'&&mode!=='Grammar';
+$('q').hidden=mode!=='List';$('src').hidden=!study;$('cat').hidden=mode==='Grammar'||mode==='Stats'||(study&&$('src').value==='les');
+$('dir').hidden=!(mode==='Cards'||mode==='Quiz');$('pen').hidden=mode!=='Write'&&mode!=='Grammar';
+document.body.classList.toggle('writing',(mode==='Write'||mode==='Grammar')&&$('pen').value==='pen');getSelection()?.removeAllRanges();
 v.style.display='flex';v.style.flexDirection='column';v.style.gap='10px';
-if(mode==='List')return list();if(mode==='Stats')return statsPage();
+if(mode==='Grammar')return grammar();if(mode==='List')return list();if(mode==='Stats')return statsPage();
 const i=pick(extra),c=el('div');c.id='card';v.append(c);
 if(i===null){if($('src').value!=='study'){c.append(el('div','word','Nothing to train yet'),el('div','dim','Practise some words with "Learn and review" first.'));return}
 c.append(el('div','word','Ferdig!'),el('div','dim','Done for now. Reviews will come back later.'));
@@ -190,18 +190,280 @@ function statsPage(){const v=$('view'),ids=Object.keys(S.p).map(Number);let R=0,
 const t=el('div','tiles');[['Practised',ids.length],['Well known',ids.filter(i=>S.p[i][0]>=4).length],['Right answers',R],['Wrong answers',Wr],['Success rate',R+Wr?Math.round(100*R/(R+Wr))+' %':'–']].forEach(([n,x])=>{const d=el('div');d.append(el('b','',x),el('span','dim',n));t.append(d)});v.append(t);
 v.append(el('h2','','Last 14 days'));const days=[...Array(14).keys()].map(k=>{const d=new Date();d.setDate(d.getDate()-13+k);return[d,S.hist[dkey(d)]||[0,0]]});
 const max=Math.max(1,...days.map(x=>x[1][0]+x[1][1])),ch=el('div','days');days.forEach(([d,[r,w]])=>{const col=el('div');col.title=d.toLocaleDateString()+': '+r+' right, '+w+' wrong';const a=el('i'),b=el('i');a.style.height=r/max*85+'%';b.style.height=w/max*85+'%';col.append(a,b,el('span','dim',d.getDate()));ch.append(col)});v.append(ch,el('div','dim','Green: right. Red: wrong.'));
-v.append(el('h2','','Lessons'),el('div','dim','Tap a lesson to study it. Solid border: going well. Dashed: needs practice. Double: difficult.'));const g=el('div','grid');
+gstats(v);v.append(el('h2','','Lessons'),el('div','dim','Tap a lesson to study it. Solid border: going well. Dashed: needs practice. Double: difficult.'));const g=el('div','grid');
 for(let l=0;l<NL;l++){const k=lessonIds(l).filter(i=>S.p[i]);let cls='';if(k.length){let r=0,w=0;k.forEach(i=>{const x=rw(i);r+=x[0];w+=x[1]});const q=r+w?w/(r+w):0;cls=q>.4?'l3':q>.15?'l2':'l1'}
 const b=btn(l+1,()=>{mode='Cards';$('src').value='study';tabs();setScope('l'+l)},cls);b.title=k.length+' of '+lessonIds(l).length+' practised';g.append(b)}v.append(g);
 const hard=ids.filter(i=>rw(i)[1]>0).sort((a,b)=>diff(b)-diff(a)||rw(b)[1]-rw(a)[1]).slice(0,30);
 v.append(el('h2','','Hardest words'));if(!hard.length)v.append(el('div','dim','No wrong answers yet.'));const u=el('ul');hard.forEach(i=>u.append(wordRow(i)));v.append(u)}
+/* grammar */
+const GN=`en bil|bilen|biler|bilene
+en dag|dagen|dager|dagene
+en stol|stolen|stoler|stolene
+en gutt|gutten|gutter|guttene
+en båt|båten|båter|båtene
+en hund|hunden|hunder|hundene
+en katt|katten|katter|kattene
+en hest|hesten|hester|hestene
+en fugl|fuglen|fugler|fuglene
+en skole|skolen|skoler|skolene
+en butikk|butikken|butikker|butikkene
+en by|byen|byer|byene
+en vei|veien|veier|veiene
+en gate|gaten/gata|gater|gatene
+en time|timen|timer|timene
+en uke|uken/uka|uker|ukene
+en måned|måneden|måneder|månedene
+en jobb|jobben|jobber|jobbene
+en venn|vennen|venner|vennene
+en lærer|læreren|lærere|lærerne
+ei jente/en jente|jenta/jenten|jenter|jentene
+ei bok/en bok|boka/boken|bøker|bøkene
+ei dør/en dør|døra/døren|dører|dørene
+ei seng/en seng|senga/sengen|senger|sengene
+ei klokke/en klokke|klokka/klokken|klokker|klokkene
+ei hytte/en hytte|hytta/hytten|hytter|hyttene
+ei øy/en øy|øya/øyen|øyer|øyene
+ei natt/en natt|natta/natten|netter|nettene
+ei hånd/en hånd|hånda/hånden|hender|hendene
+en fot|foten|føtter|føttene
+en bror|broren|brødre|brødrene
+en far|faren|fedre|fedrene
+en mann|mannen|menn|mennene
+en bonde|bonden|bønder|bøndene
+ei ku/en ku|kua/kuen|kuer/kyr|kuene/kyrne
+ei tå/en tå|tåa/tåen|tær|tærne
+et hus|huset|hus|husene/husa
+et bord|bordet|bord|bordene/borda
+et barn|barnet|barn|barna/barnene
+et år|året|år|årene/åra
+et rom|rommet|rom|rommene
+et glass|glasset|glass|glassene/glassa
+et brev|brevet|brev|brevene/breva
+et tog|toget|tog|togene/toga
+et fjell|fjellet|fjell|fjellene/fjella
+et dyr|dyret|dyr|dyrene/dyra
+et språk|språket|språk|språkene/språka
+et eple|eplet|epler|eplene
+et vindu|vinduet|vinduer|vinduene
+et sted|stedet|steder|stedene
+et bilde|bildet|bilder|bildene
+et tre|treet|trær|trærne
+et kne|kneet|knær|knærne
+et øye|øyet|øyne|øynene
+et øre|øret|ører|ørene
+et hjerte|hjertet|hjerter|hjertene`;
+const GV=`å være|er|var|vært
+å ha|har|hadde|hatt
+å bli|blir|ble|blitt
+å gå|går|gikk|gått
+å få|får|fikk|fått
+å se|ser|så|sett
+å si|sier|sa|sagt
+å gjøre|gjør|gjorde|gjort
+å komme|kommer|kom|kommet
+å ta|tar|tok|tatt
+å gi|gir|ga/gav|gitt
+å vite|vet|visste|visst
+å finne|finner|fant|funnet
+å skrive|skriver|skrev|skrevet
+å drikke|drikker|drakk|drukket
+å sitte|sitter|satt|sittet
+å ligge|ligger|lå|ligget
+å stå|står|sto/stod|stått
+å sove|sover|sov|sovet
+å synge|synger|sang|sunget
+å springe|springer|sprang|sprunget
+å dra|drar|dro/drog|dratt
+å slå|slår|slo/slog|slått
+å sette|setter|satte|satt
+å legge|legger|la|lagt
+å selge|selger|solgte|solgt
+å spørre|spør|spurte|spurt
+å hjelpe|hjelper|hjalp|hjulpet
+å forstå|forstår|forsto/forstod|forstått
+å hete|heter|het/hette|hett
+å spise|spiser|spiste|spist
+å lese|leser|leste|lest
+å reise|reiser|reiste|reist
+å kjøpe|kjøper|kjøpte|kjøpt
+å høre|hører|hørte|hørt
+å kjøre|kjører|kjørte|kjørt
+å begynne|begynner|begynte|begynt
+å tenke|tenker|tenkte|tenkt
+å snakke|snakker|snakket/snakka|snakket/snakka
+å jobbe|jobber|jobbet/jobba|jobbet/jobba
+å vente|venter|ventet/venta|ventet/venta
+å lage|lager|laget/laga/lagde|laget/laga/lagd
+å åpne|åpner|åpnet/åpna|åpnet/åpna
+å bo|bor|bodde|bodd
+å tro|tror|trodde|trodd
+å leve|lever|levde|levd
+å prøve|prøver|prøvde|prøvd`;
+/* chunks: main clause with the verb second (v), with ikke (n), wh-question (q), yes/no question (y) */
+const GS=`v|I dag/spiser/jeg/fisk|Today I'm eating fish.|Heute esse ich Fisch.|Hôm nay tôi ăn cá.
+v|I morgen/reiser/vi/til Bergen|Tomorrow we're going to Bergen.|Morgen fahren wir nach Bergen.|Ngày mai chúng tôi đi Bergen.
+v|Nå/må/jeg/gå|Now I have to go.|Jetzt muss ich gehen.|Giờ tôi phải đi.
+v|Om sommeren/bader/vi/i sjøen|In summer we swim in the sea.|Im Sommer baden wir im Meer.|Mùa hè chúng tôi tắm biển.
+v|I går/kjøpte/han/en bil|Yesterday he bought a car.|Gestern hat er ein Auto gekauft.|Hôm qua anh ấy mua một chiếc ô tô.
+v|Etterpå/drikker/vi/kaffe|Afterwards we drink coffee.|Danach trinken wir Kaffee.|Sau đó chúng tôi uống cà phê.
+v|Her/bor/min søster|My sister lives here.|Hier wohnt meine Schwester.|Chị tôi sống ở đây.
+v|Om kvelden/leser/hun/en bok|In the evening she reads a book.|Abends liest sie ein Buch.|Buổi tối cô ấy đọc sách.
+v|På mandag/begynner/kurset|The course starts on Monday.|Am Montag beginnt der Kurs.|Thứ Hai khóa học bắt đầu.
+v|Snart/kommer/våren|Spring is coming soon.|Bald kommt der Frühling.|Mùa xuân sắp đến.
+v|Derfor/lærer/jeg/norsk|That's why I'm learning Norwegian.|Deshalb lerne ich Norwegisch.|Vì thế tôi học tiếng Na Uy.
+v|Hver dag/går/han/en tur|He takes a walk every day.|Jeden Tag macht er einen Spaziergang.|Ngày nào ông ấy cũng đi dạo.
+v|Der/ligger/nøkkelen|The key is there.|Dort liegt der Schlüssel.|Chìa khóa nằm đằng kia.
+n|Jeg/forstår/ikke/spørsmålet|I don't understand the question.|Ich verstehe die Frage nicht.|Tôi không hiểu câu hỏi.
+n|Han/kommer/ikke/i kveld|He isn't coming tonight.|Er kommt heute Abend nicht.|Tối nay anh ấy không đến.
+n|Vi/har/ikke/tid|We don't have time.|Wir haben keine Zeit.|Chúng tôi không có thời gian.
+n|Hun/drikker/ikke/kaffe|She doesn't drink coffee.|Sie trinkt keinen Kaffee.|Cô ấy không uống cà phê.
+n|Jeg/kan/ikke/svømme|I can't swim.|Ich kann nicht schwimmen.|Tôi không biết bơi.
+n|De/bor/ikke/her|They don't live here.|Sie wohnen nicht hier.|Họ không sống ở đây.
+n|Du/må/ikke/glemme det|You mustn't forget it.|Du darfst es nicht vergessen.|Bạn không được quên.
+n|Butikken/er/ikke/åpen|The shop isn't open.|Der Laden ist nicht offen.|Cửa hàng không mở.
+n|Barna/vil/ikke/sove|The children don't want to sleep.|Die Kinder wollen nicht schlafen.|Bọn trẻ không muốn ngủ.
+n|Jeg/vet/ikke|I don't know.|Ich weiß es nicht.|Tôi không biết.
+q|Hvor/bor/du|Where do you live?|Wo wohnst du?|Bạn sống ở đâu?
+q|Hva/heter/du|What's your name?|Wie heißt du?|Bạn tên gì?
+q|Når/går/toget|When does the train leave?|Wann fährt der Zug?|Khi nào tàu chạy?
+q|Hvorfor/gråter/barnet|Why is the child crying?|Warum weint das Kind?|Sao đứa bé khóc?
+q|Hva/gjør/du/i kveld|What are you doing tonight?|Was machst du heute Abend?|Tối nay bạn làm gì?
+q|Hvordan/kommer/vi/til stasjonen|How do we get to the station?|Wie kommen wir zum Bahnhof?|Làm sao đến nhà ga?
+q|Hvor mye/koster/billetten|How much is the ticket?|Wie viel kostet die Fahrkarte?|Vé giá bao nhiêu?
+q|Hvem/har/tatt/sykkelen min|Who has taken my bike?|Wer hat mein Fahrrad genommen?|Ai lấy xe đạp của tôi?
+y|Kommer/du/i morgen|Are you coming tomorrow?|Kommst du morgen?|Ngày mai bạn đến không?
+y|Har/dere/en hund|Do you have a dog?|Habt ihr einen Hund?|Các bạn có chó không?
+y|Kan/du/hjelpe/meg|Can you help me?|Kannst du mir helfen?|Bạn giúp tôi được không?
+y|Vil/du/ha/kaffe|Would you like coffee?|Möchtest du Kaffee?|Bạn uống cà phê không?
+y|Er/butikken/åpen|Is the shop open?|Ist der Laden offen?|Cửa hàng mở không?
+y|Snakker/hun/norsk|Does she speak Norwegian?|Spricht sie Norwegisch?|Cô ấy nói tiếng Na Uy không?`;
+const TOPICS={n:{name:'Noun forms',text:[
+`Every noun has four basic forms. The article "the" is added to the end of the word.
+en bil, bilen, biler, bilene: a car, the car, cars, the cars.
+Masculine nouns use en, feminine ei (en is also allowed), neuter et.
+Many short neuter nouns have no ending in the plural: et hus, to hus.
+Some nouns change their vowel: ei bok, bøker.`,
+`Jedes Nomen hat vier Grundformen. Der bestimmte Artikel wird ans Wortende gehängt.
+en bil, bilen, biler, bilene: ein Auto, das Auto, Autos, die Autos.
+Maskulina haben en, Feminina ei (en ist auch erlaubt), Neutra et.
+Viele kurze Neutra haben im Plural keine Endung: et hus, to hus.
+Manche Nomen ändern den Vokal: ei bok, bøker.`,
+`Mỗi danh từ có bốn dạng cơ bản. Mạo từ xác định được gắn vào cuối từ.
+en bil, bilen, biler, bilene: một ô tô, chiếc ô tô, những ô tô, các ô tô đó.
+Danh từ giống đực dùng en, giống cái dùng ei (cũng được dùng en), giống trung dùng et.
+Nhiều danh từ giống trung ngắn không thêm đuôi ở số nhiều: et hus, to hus.
+Một số danh từ đổi nguyên âm: ei bok, bøker.`]},
+v:{name:'Verb tenses',text:[
+`Norwegian verbs are the same for all persons: jeg er, du er, vi er.
+Present usually ends in -r: spiser.
+Past has endings such as -et, -te or -de: snakket, spiste, bodde.
+Perfect is har + participle: har spist.
+Common verbs are irregular and must be learned: gå, går, gikk, har gått.`,
+`Norwegische Verben haben für alle Personen dieselbe Form: jeg er, du er, vi er.
+Das Präsens endet meist auf -r: spiser.
+Das Präteritum hat Endungen wie -et, -te oder -de: snakket, spiste, bodde.
+Das Perfekt ist har + Partizip: har spist.
+Häufige Verben sind unregelmäßig und muss man lernen: gå, går, gikk, har gått.`,
+`Động từ tiếng Na Uy không đổi theo ngôi: jeg er, du er, vi er.
+Thì hiện tại thường tận cùng bằng -r: spiser.
+Thì quá khứ có đuôi như -et, -te hoặc -de: snakket, spiste, bodde.
+Thì hoàn thành là har + phân từ: har spist.
+Nhiều động từ thông dụng bất quy tắc, cần học thuộc: gå, går, gikk, har gått.`]},
+o:{name:'Word order',text:[
+`In a main clause the verb is the second element: Jeg spiser fisk i dag.
+If something else comes first, the subject moves after the verb: I dag spiser jeg fisk.
+Ikke comes after the verb: Jeg forstår ikke spørsmålet.
+Questions: the question word comes first, then the verb: Hvor bor du?
+Yes/no questions begin with the verb: Kommer du?`,
+`Im Hauptsatz steht das Verb an zweiter Stelle: Jeg spiser fisk i dag.
+Steht etwas anderes vorn, rückt das Subjekt hinter das Verb: I dag spiser jeg fisk.
+Ikke steht nach dem Verb: Jeg forstår ikke spørsmålet.
+Fragen: erst das Fragewort, dann das Verb: Hvor bor du?
+Ja/Nein-Fragen beginnen mit dem Verb: Kommer du?`,
+`Trong câu chính, động từ đứng ở vị trí thứ hai: Jeg spiser fisk i dag.
+Nếu thành phần khác đứng đầu, chủ ngữ chuyển ra sau động từ: I dag spiser jeg fisk.
+Ikke đứng sau động từ: Jeg forstår ikke spørsmålet.
+Câu hỏi: từ để hỏi đứng trước, rồi đến động từ: Hvor bor du?
+Câu hỏi có/không bắt đầu bằng động từ: Kommer du?`]}};
+const rows=s=>s.split('\n').map(r=>r.split('|'));
+const GD={n:rows(GN).map(f=>({key:'n:'+f[0],forms:f.map(x=>x.split('/'))})),
+v:rows(GV).map(f=>({key:'v:'+f[0],forms:f.map(x=>x.split('/'))})),
+o:rows(GS).filter(f=>f[2]!==undefined&&f[1]!=='skip').map(f=>({key:'o:'+f[1],type:f[0],ch:f[1].split('/'),tr:f.slice(2)}))};
+const LABELS={n:['one (indefinite)','the one (definite)','several (indefinite plural)','all of them (definite plural)'],v:['infinitive','present','past','perfect']};
+let gr=null,wordIndex=null;
+const gw=it=>{wordIndex=wordIndex||new Map(W.map((w,i)=>[w[0],i]));return wordIndex.get(it.forms[0].find(x=>wordIndex.has(x)))};
+const gs=k=>(S.g&&S.g[k])||[0,0];
+function gitems(topic){const pool=GD[topic].slice(),out=[];
+while(out.length<10&&pool.length){const w=pool.map(it=>{const[r,x]=gs(it.key),i=topic==='o'?undefined:gw(it);return((x+1)/(r+x+2))**2*(i!==undefined&&S.p[i]?3:1)*(r+x?1:1.5)});
+let t=Math.random()*w.reduce((a,b)=>a+b,0),k=0;while(t>w[k]&&k<pool.length-1)t-=w[k++];out.push(pool.splice(k,1)[0])}return out}
+function ginfo(it){const i=gw(it),base=it.forms[0][0];return base+(i!==undefined?' · '+tr(i):'')}
+const show=(it,s,f)=>(it.key[0]==='v'&&s===3?'har ':'')+f;
+function gmark(it,ok){S.g=S.g||{};const o=gs(it.key);S.g[it.key]=ok?[o[0]+1,o[1]]:[o[0],o[1]+1];const d=dkey(),h=S.hist[d]||[0,0];h[ok?0:1]++;S.hist[d]=h;save()}
+function gstart(topic){const types=topic==='o'?['choose','build','spot']:['choose','write','spot'];
+gr={topic,right:0,done:0,list:gitems(topic).map((it,k)=>({it,kind:types[k%3]}))};
+if(topic==='o')gr.list.forEach(q=>{if(q.it.type==='y')q.kind='build'});render()}
+function gdone(q,ok,v,c,solution){sound(ok);gmark(q.it,ok);gr.done++;if(ok)gr.right++;else if(!q.again)gr.list.push({it:q.it,kind:q.kind,again:true});
+c.append(el('div','word '+(ok?'good':'bad'),ok?'✓ Right':'✗ Wrong'),el('div','sent',solution));c.append(btn('▶ Listen',()=>say(solution)));
+if($('auto').checked){clearTimeout(timer);timer=setTimeout(()=>say(solution),450)}
+const n=btn('Next',()=>{gr.list.shift();render()},'primary');v.append(n);n.scrollIntoView({block:'nearest'})}
+function grammar(){const v=$('view');v.style.display='flex';
+if(!gr){v.append(el('div','dim','Read the rule, then do 10 exercises. Mistakes come back more often.'));
+for(const t in TOPICS){const[r,w]=GD[t].reduce((a,it)=>{const x=gs(it.key);return[a[0]+x[0],a[1]+x[1]]},[0,0]);
+v.append(btn(TOPICS[t].name+(r+w?' · '+Math.round(100*r/(r+w))+' % right':''),()=>{gr={topic:t,intro:true};render()}))}return}
+const c=el('div');c.id='card';v.append(c);const back=()=>btn('‹ Topics',()=>{gr=null;render()});
+if(gr.intro){c.style.textAlign='left';c.append(el('div','word',TOPICS[gr.topic].name));TOPICS[gr.topic].text[+$('lang').value].split('\n').forEach(l=>c.append(el('div','',l)));v.append(btn('Start 10 exercises',()=>gstart(gr.topic),'primary'),back());return}
+if(!gr.list.length){c.append(el('div','word','Ferdig!'),el('div','',gr.right+' of '+gr.done+' right'));v.append(btn('10 more',()=>gstart(gr.topic),'primary'),back());return}
+const q=gr.list[0],it=q.it;c.append(el('div','dim',TOPICS[gr.topic].name+' · '+gr.list.length+' left'));
+gr.topic==='o'?gorder(q,c,v):gforms(q,c,v);v.append(back())}
+function options(list,isRight,v,done){const g=el('div','opts');v.append(g);let answered=false;
+list.forEach(x=>g.append(btn(x,e=>{if(answered)return;answered=true;const b=e.currentTarget,ok=isRight(x);
+[...g.children].forEach((o,k)=>{o.disabled=true;if(isRight(list[k])){o.classList.add('right');o.textContent='✓ '+o.textContent}});
+if(!ok){b.classList.add('wrong');b.textContent='✗ '+b.textContent}done(ok)})))}
+function gforms(q,c,v){const it=q.it,t=it.key[0],f=it.forms,names=LABELS[t];
+const table=()=>f.map((x,s)=>show(it,s,x[0])).join(', ');
+if(q.kind==='spot'){const usable=[1,2,3];shuffle(usable);let slot,fake;
+for(const s of usable){const other=shuffle([0,1,2,3]).find(o=>o!==s&&!f[s].includes(f[o][0])&&!(t==='v'&&s===3&&o===3));if(other!==undefined){slot=s;fake=f[other][0];break}}
+c.append(el('div','word','One form is wrong. Tap it.'),el('div','dim',ginfo(it)));
+const list=f.map((x,s)=>names[s]+': '+show(it,s,s===slot?fake:x[0]));return options(list,x=>x===list[slot],v,ok=>gdone(q,ok,v,c,table()))}
+let s=1+(Math.random()*3|0);
+c.append(el('div','word',ginfo(it)),el('div','ans',names[s]+'?'));
+const good=x=>f[s].some(a=>norm(x.replace(/^\s*har /i,''))===norm(a));
+if(q.kind==='choose'){const list=shuffle([...new Set(f.map(x=>show(it,s,x[0])))]);return options(list,good,v,ok=>gdone(q,ok,v,c,table()))}
+if($('pen').value==='pen'){const cv=el('canvas');cv.setAttribute('aria-label','Writing area');v.append(cv);
+const r=cv.getBoundingClientRect(),k=window.devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;const x=cv.getContext('2d');x.scale(k,k);x.lineWidth=3;x.lineCap=x.lineJoin='round';x.strokeStyle=getComputedStyle(document.body).color;
+let on=false,drawn=false;const pos=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+['touchstart','touchmove','touchend'].forEach(n=>cv.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+cv.onpointerdown=e=>{e.preventDefault();getSelection()?.removeAllRanges();on=true;drawn=true;cv.setPointerCapture(e.pointerId);const[a,b]=pos(e);x.beginPath();x.moveTo(a,b);x.lineTo(a+.1,b);x.stroke()};
+cv.onpointermove=e=>{if(!on)return;const[a,b]=pos(e);x.lineTo(a,b);x.stroke()};cv.onpointerup=cv.onpointercancel=()=>on=false;
+const row=el('div','row');row.append(btn('Clear',()=>{drawn=false;x.clearRect(0,0,cv.width,cv.height)}),btn('Check',()=>{row.remove();cv.onpointerdown=null;if(!drawn)return gdone(q,false,v,c,table());
+const ans=el('div','ans',f[s].map(a=>show(it,s,a)).join(' or '));c.append(ans);const g=el('div','row');g.append(btn("✗ Didn't know",()=>{g.remove();ans.remove();gdone(q,false,v,c,table())}),btn('✓ Knew it',()=>{g.remove();ans.remove();gdone(q,true,v,c,table())},'primary'));v.append(g)},'primary'));v.append(row)}
+else{const form=el('form'),inp=el('input');inp.id='typed';inp.setAttribute('aria-label','Your answer in Norwegian');inp.autocomplete='off';inp.autocapitalize='none';inp.spellcheck=false;inp.setAttribute('autocorrect','off');inp.style.cssText='width:100%;box-sizing:border-box;font-size:24px';
+const row=el('div','row');['æ','ø','å'].forEach(ch=>row.append(btn(ch,()=>{inp.setRangeText(ch,inp.selectionStart,inp.selectionEnd,'end');inp.focus()})));row.append(el('button','primary','Check'));row.style.marginTop='8px';form.append(inp,row);v.append(form);
+form.onsubmit=e=>{e.preventDefault();if(inp.readOnly)return;inp.readOnly=true;row.remove();gdone(q,good(inp.value),v,c,table())};inp.focus({preventScroll:true})}}
+function gorder(q,c,v){const it=q.it,ch=it.ch,end=it.type==='q'||it.type==='y'?'?':'.',full=a=>a.join(' ')+end,meaning=it.tr[+$('lang').value];
+const bad=()=>{const a=ch.slice();[a[1],a[2]]=[a[2],a[1]];return a};
+if(q.kind==='choose'){c.append(el('div','word','Which is correct?'),el('div','dim hint',meaning));const list=shuffle([full(ch),full(bad())]);return options(list,x=>x===full(ch),v,ok=>gdone(q,ok,v,c,full(ch)))}
+if(q.kind==='spot'){const a=bad(),wrong=it.type==='n'?[1,2]:[1,2];c.append(el('div','word','Tap a word that is in the wrong place.'),el('div','dim hint',meaning));
+const box=el('div','letters');v.append(box);let answered=false;a.forEach((w,k)=>box.append(btn(w,e=>{if(answered)return;answered=true;const ok=wrong.includes(k);
+[...box.children].forEach((b,n)=>{b.disabled=true;if(wrong.includes(n))b.classList.add('right')});if(!ok)e.currentTarget.classList.add('wrong');gdone(q,ok,v,c,full(ch))})));return}
+c.append(el('div','word','Put the words in order.'),el('div','dim hint',meaning));const got=[ch[0]],out=el('div','typed');c.append(out);const box=el('div','letters');v.append(box);
+const paint=()=>out.textContent=got.join(' ')+' …';paint();
+let order=ch.slice(1);for(let n=0;n<9&&order.join()===ch.slice(1).join()&&order.length>1;n++)shuffle(order);
+const used=[];const undo=btn('⌫ Undo',()=>{const b=used.pop();if(b){b.hidden=false;got.pop();paint()}});v.append(undo);
+order.forEach(w=>box.append(btn(w,e=>{const b=e.currentTarget;b.hidden=true;used.push(b);got.push(w);paint();if(used.length===order.length){undo.remove();out.textContent=full(got);gdone(q,full(got)===full(ch),v,c,full(ch))}})))}
+function gstats(v){v.append(el('h2','','Grammar'));const u=el('ul');let any=false;
+for(const t in TOPICS){let r=0,w=0,n=0;GD[t].forEach(it=>{const x=gs(it.key);r+=x[0];w+=x[1];if(x[0]+x[1])n++});if(r+w)any=true;
+const li=el('li'),s=el('span');s.append(el('b','',TOPICS[t].name),el('div','dim',r+w?n+' of '+GD[t].length+' practised · '+Math.round(100*r/(r+w))+' % right':'Not practised yet'));li.append(s);u.append(li)}v.append(u);
+const hard=Object.values(GD).flat().filter(it=>gs(it.key)[1]>0).sort((a,b)=>gs(b.key)[1]-gs(a.key)[1]).slice(0,10);
+if(hard.length){v.append(el('h2','','Grammar to repeat'));const h=el('ul');hard.forEach(it=>h.append(el('li','',it.ch?it.ch.join(' '):it.forms.map((x,s)=>show(it,s,x[0])).join(', '))));v.append(h)}}
+
 /* setup */
 ['selectstart','contextmenu','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(document.body.classList.contains('writing')&&!e.target.closest?.('input,textarea'))e.preventDefault()}));
 $('fx').addEventListener('change',()=>sound(true));
-function reset(){retry=[];queue=[];recent=[];last=-1;lesson=-1}
+function reset(){gr=null;retry=[];queue=[];recent=[];last=-1;lesson=-1}
 function setScope(x){$('cat').value=x;S.set.cat=x;save();reset();render()}
 function tabs(){[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.textContent===mode))}
-['Cards','Quiz','Pick','Write','Listen','List','Stats'].forEach(m=>$('tabs').append(btn(m,()=>{mode=m;tabs();render()})));
+['Cards','Quiz','Pick','Write','Listen','List','Grammar','Stats'].forEach(m=>$('tabs').append(btn(m,()=>{mode=m;tabs();render()})));
 const sel=$('cat');sel.append(new Option('All words','a'));
 const g1=el('optgroup');g1.label='Lessons of 20';for(let l=0;l<NL;l++)g1.append(new Option('Lesson '+(l+1)+' · '+CATS[W[l*LN][2]],'l'+l));
 const g2=el('optgroup');g2.label='Themes';CATS.forEach((c,i)=>g2.append(new Option(c,'t'+i)));sel.append(g1,g2);

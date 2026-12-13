@@ -39,6 +39,10 @@ progress{width:100%;height:8px;accent-color:var(--accent)}
 ul{list-style:none;margin:0;padding:0}li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}li span{flex:1;min-width:0;overflow-wrap:anywhere}
 textarea{width:100%;box-sizing:border-box;height:80px}
 details>*+*{margin-top:10px}
+body.writing{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.writing *{-webkit-tap-highlight-color:transparent}
+canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hint{font-style:italic;font-size:17px}
 </style>
 <main>
 <div><progress id="bar" max="3000" value="0"></progress><div class="dim" id="stats"></div></div>
@@ -84,9 +88,12 @@ if(v.some(x=>x.name===S.set.voice))$('voice').value=S.set.voice;
 $('vnote').textContent=v.length?'For better sound, download an enhanced Norwegian voice in your device settings, then pick it here.':'No Norwegian voice found. Download "Norwegian Bokmål" in your device settings, then reopen this page.'}
 function say(...texts){if(!syn)return;clearTimeout(timer);syn.cancel();texts.forEach(t=>{if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='nb-NO';u.rate=+$('rate').value;
 const v=syn.getVoices().find(v=>v.name===$('voice').value);if(v)u.voice=v;syn.speak(u)})}
-function sound(ok){if(!$('fx').checked)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
-(ok?[[660,0],[990,.1]]:[[220,0],[165,.14]]).forEach(([f,t])=>{const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.type=ok?'sine':'square';o.frequency.value=f;
-g.gain.setValueAtTime(ok?.2:.07,s);g.gain.exponentialRampToValueAtTime(.001,s+.14);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+.15)})}catch(e){}}
+function tone(notes,square){const R=22050,n=Math.round(R*.32),b=new Uint8Array(44+n*2),d=new DataView(b.buffer),txt=(o,s)=>[...s].forEach((c,k)=>b[o+k]=c.charCodeAt(0));
+txt(0,'RIFF');d.setUint32(4,36+n*2,true);txt(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,R,true);d.setUint32(28,R*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);txt(36,'data');d.setUint32(40,n*2,true);
+for(let k=0;k<n;k++){let v=0;for(const[f,t]of notes){const x=k/R-t;if(x>=0&&x<.18){const s=Math.sin(2*Math.PI*f*x);v+=(square?Math.sign(s)*.25:s*.6)*Math.min(1,x*200)*Math.pow(.01,x/.18)}}d.setInt16(44+k*2,Math.max(-1,Math.min(1,v))*32767,true)}
+return new Audio('data:audio/wav;base64,'+btoa(String.fromCharCode(...b)))}
+const clips={true:tone([[660,0],[990,.1]]),false:tone([[220,0],[165,.14]],true)};
+function sound(ok){if(!$('fx').checked)return;const c=clips[!!ok];c.currentTime=0;const p=c.play();if(p)p.catch(()=>{})}
 /* progress */
 const rw=i=>{const p=S.p[i];return p?[p[2]||0,p[3]||0]:[0,0]};
 const diff=i=>{const[r,w]=rw(i);return(w+1)/(r+w+2)};
@@ -130,6 +137,7 @@ function render(extra){clearTimeout(timer);if(syn)syn.cancel();head();const v=$(
 const study=mode!=='List'&&mode!=='Stats';
 $('q').hidden=mode!=='List';$('src').hidden=!study;$('cat').hidden=mode==='Stats'||(study&&$('src').value==='les');
 $('dir').hidden=!(mode==='Cards'||mode==='Quiz');$('pen').hidden=mode!=='Write';
+document.body.classList.toggle('writing',mode==='Write'&&$('pen').value==='pen');getSelection()?.removeAllRanges();
 v.style.display='flex';v.style.flexDirection='column';v.style.gap='10px';
 if(mode==='List')return list();if(mode==='Stats')return statsPage();
 const i=pick(extra),c=el('div');c.id='card';v.append(c);
@@ -140,7 +148,7 @@ if(+cv.slice(1)<NL-1)c.append(btn('Next lesson',()=>{setScope('l'+(+cv.slice(1)+
 else c.append(btn('Learn more new words',()=>render(true),'primary'));return}
 const d=mode==='Listen'?0:(mode==='Pick'||mode==='Write')?1:+$('dir').value;cur={i,d,open:false};
 c.append(el('div','dim',(S.p[i]?'':'New word · ')+'Lesson '+(Math.floor(i/LN)+1)+' · '+CATS[W[i][2]]));
-if(mode==='Listen')c.append(btn('▶ Play word',()=>say(nw(i)),'primary'));else{c.append(el('div','word',F(i,d)));if(!d)c.append(btn('▶ Listen',()=>say(nw(i))))}
+if(mode==='Listen')c.append(btn('▶ Play word',()=>say(nw(i)),'primary'));else{c.append(el('div','word',F(i,d)));if(d&&st(i))c.append(el('div','dim hint',st(i)));if(!d)c.append(btn('▶ Listen',()=>say(nw(i))))}
 if(!d&&$('auto').checked)say(nw(i));
 if(mode==='Cards'){const show=btn('Show answer',()=>{cur.open=true;show.remove();reveal(c,i);speakAnswer(i);selfGrade(i,v)},'primary');v.append(show)}
 else if(mode==='Pick')letters(i,c,v);else if(mode==='Write')write(i,c,v);else quiz(i,d,c,v)}
@@ -164,7 +172,8 @@ if($('pen').value==='pen'){const cv=el('canvas');cv.setAttribute('aria-label','W
 const r=cv.getBoundingClientRect(),k=window.devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;const x=cv.getContext('2d');x.scale(k,k);
 x.lineWidth=3;x.lineCap=x.lineJoin='round';x.strokeStyle=getComputedStyle(document.body).color;
 let on=false,drawn=false;const pos=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
-cv.onpointerdown=e=>{e.preventDefault();on=true;drawn=true;cv.setPointerCapture(e.pointerId);const[p,q]=pos(e);x.beginPath();x.moveTo(p,q);x.lineTo(p+.1,q);x.stroke()};
+['touchstart','touchmove','touchend'].forEach(t=>cv.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+cv.onpointerdown=e=>{e.preventDefault();getSelection()?.removeAllRanges();on=true;drawn=true;cv.setPointerCapture(e.pointerId);const[p,q]=pos(e);x.beginPath();x.moveTo(p,q);x.lineTo(p+.1,q);x.stroke()};
 cv.onpointermove=e=>{if(!on)return;const[p,q]=pos(e);x.lineTo(p,q);x.stroke()};cv.onpointerup=cv.onpointercancel=()=>on=false;
 const row=el('div','row');row.append(btn('Clear',()=>{drawn=false;x.clearRect(0,0,cv.width,cv.height)}),btn('Check',()=>{cur.open=true;row.remove();cv.onpointerdown=null;if(!drawn)return finish(i,false,v);reveal(c,i);speakAnswer(i);selfGrade(i,v)},'primary'));v.append(row,el('div','dim','Not sure? Tap Check with nothing written.'))}
 else{const f=el('form');const inp=el('input');inp.id='typed';inp.setAttribute('aria-label','Your answer in Norwegian');inp.autocomplete='off';inp.autocapitalize='none';inp.spellcheck=false;inp.setAttribute('autocorrect','off');inp.style.cssText='width:100%;box-sizing:border-box;font-size:24px';
@@ -187,6 +196,8 @@ const b=btn(l+1,()=>{mode='Cards';$('src').value='study';tabs();setScope('l'+l)}
 const hard=ids.filter(i=>rw(i)[1]>0).sort((a,b)=>diff(b)-diff(a)||rw(b)[1]-rw(a)[1]).slice(0,30);
 v.append(el('h2','','Hardest words'));if(!hard.length)v.append(el('div','dim','No wrong answers yet.'));const u=el('ul');hard.forEach(i=>u.append(wordRow(i)));v.append(u)}
 /* setup */
+['selectstart','contextmenu','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(document.body.classList.contains('writing')&&!e.target.closest?.('input,textarea'))e.preventDefault()}));
+$('fx').addEventListener('change',()=>sound(true));
 function reset(){retry=[];queue=[];recent=[];last=-1;lesson=-1}
 function setScope(x){$('cat').value=x;S.set.cat=x;save();reset();render()}
 function tabs(){[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.textContent===mode))}

@@ -19,7 +19,7 @@ h1{margin:0;font-size:26px}
 button,select,input,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .on,.primary{background:var(--accent);color:var(--on);border-color:var(--accent)}
-#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#tabs button{padding:6px 4px}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#tabs button{padding:6px 4px}
 .letters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.letters button{min-width:48px;min-height:48px;font-size:22px}
 .typed{font-size:30px;font-weight:700;min-height:44px;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:2px}
 canvas{width:100%;height:140px;box-sizing:border-box;background:var(--card);border:2px dashed var(--line);border-radius:12px;touch-action:none;cursor:crosshair}
@@ -47,7 +47,7 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <main>
 <div><progress id="bar" max="3000" value="0"></progress><div class="dim" id="stats"></div></div>
 <nav id="tabs"></nav>
-<div class="opt"><select id="user" aria-label="Profile"></select><select id="lang" aria-label="Translation language"><option value="0">English</option><option value="1">Deutsch</option><option value="2">Tiếng Việt</option></select><select id="src" aria-label="What to practise"><option value="study">Learn and review</option><option value="mix">Train difficult words</option><option value="les">Train difficult lessons</option></select><select id="cat" aria-label="Words"></select><select id="dir" aria-label="Direction"><option value="0">Norwegian first</option><option value="1">Translation first</option></select><select id="pen" aria-label="Writing input"><option value="pen">Write with pen</option><option value="key">Type the answer</option></select></div>
+<div class="opt"><select id="user" aria-label="Profile"></select><select id="lang" aria-label="Translation language"><option value="0">English</option><option value="1">Deutsch</option><option value="2">Tiếng Việt</option></select><select id="src" aria-label="What to practise"><option value="study">Learn and review</option><option value="mix">Train difficult words</option><option value="les">Train difficult lessons</option></select><select id="cat" aria-label="Words"></select><select id="dir" aria-label="Direction"><option value="0">Norwegian first</option><option value="1">Translation first</option></select><select id="pen" aria-label="Writing input"><option value="pen">Write with pen</option><option value="key">Type the answer</option></select><select id="skind" aria-label="Sentence exercise" hidden><option value="build">Build the sentence</option><option value="listen">Listen and build</option><option value="write">Write the sentence</option></select></div>
 <input id="q" type="search" placeholder="Search Norwegian or translation" aria-label="Search" hidden>
 <div id="view"></div>
 <details><summary>Profiles, voice and settings</summary>
@@ -58,9 +58,9 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <div class="row"><select id="voice" aria-label="Voice"></select><select id="rate" aria-label="Speed"><option value="0.6">Slow</option><option value="0.85" selected>Normal</option><option value="1">Fast</option></select></div>
 <div id="vnote" class="dim"></div>
 <div class="row"><select id="newn" aria-label="New words per day"><option>10</option><option selected>20</option><option>40</option><option>80</option></select><span class="dim">new words per day</span></div>
-<div class="dim">Profiles and progress are saved in this browser only. To back up a profile or move it to another device, show the code, copy it and restore it there.</div>
-<div class="row"><button id="exp">Show backup code</button><button id="imp">Restore into this profile</button></div>
-<textarea id="code" aria-label="Backup code"></textarea><div id="msg" class="dim" role="status"></div>
+<div class="dim">Profiles and progress are saved in this browser only. To back up a profile or move it to another device, copy it to the clipboard and restore it there.</div>
+<div class="row"><button id="exp">Copy to Clipboard</button><button id="imp">Restore from Clipboard</button></div>
+<div id="ask"></div><div id="msg" class="dim" role="status"></div>
 </details>
 </main>
 <script>
@@ -136,15 +136,15 @@ const norm=s=>s.toLowerCase().normalize('NFC').replace(/[?!.,]/g,'').replace(/\s
 function render(extra){clearTimeout(timer);if(syn)syn.cancel();head();const v=$('view');v.innerHTML='';cur=null;
 const study=mode!=='List'&&mode!=='Stats'&&mode!=='Grammar';
 $('q').hidden=mode!=='List';$('src').hidden=!study;$('cat').hidden=mode==='Grammar'||mode==='Stats'||(study&&$('src').value==='les');
-$('dir').hidden=!(mode==='Cards'||mode==='Quiz');$('pen').hidden=mode!=='Write'&&mode!=='Grammar';
-document.body.classList.toggle('writing',(mode==='Write'||mode==='Grammar')&&$('pen').value==='pen');getSelection()?.removeAllRanges();
+$('dir').hidden=!(mode==='Cards'||mode==='Quiz');$('pen').hidden=mode!=='Write'&&mode!=='Grammar'&&!(mode==='Sentences'&&$('skind').value==='write');$('skind').hidden=mode!=='Sentences';if(mode==='Sentences')$('src').hidden=true;
+document.body.classList.toggle('writing',(mode==='Write'||mode==='Grammar'||mode==='Sentences'&&$('skind').value==='write')&&$('pen').value==='pen');getSelection()?.removeAllRanges();
 v.style.display='flex';v.style.flexDirection='column';v.style.gap='10px';
-if(mode==='Grammar')return grammar();if(mode==='List')return list();if(mode==='Stats')return statsPage();
+if(mode==='Grammar')return grammar();if(mode==='Sentences')return sentences();if(mode==='List')return list();if(mode==='Stats')return statsPage();
 const i=pick(extra),c=el('div');c.id='card';v.append(c);
 if(i===null){if($('src').value!=='study'){c.append(el('div','word','Nothing to train yet'),el('div','dim','Practise some words with "Learn and review" first.'));return}
 c.append(el('div','word','Ferdig!'),el('div','dim','Done for now. Reviews will come back later.'));
 const cv=$('cat').value;if(cv[0]==='l'){c.append(btn('Repeat this lesson',()=>{retry=shuffle(pool()).map(i=>({i,at:0}));if(retry[0].i===last)retry.push(retry.shift());render()},'primary'));
-if(+cv.slice(1)<NL-1)c.append(btn('Next lesson',()=>{setScope('l'+(+cv.slice(1)+1))}))}
+if(+cv.slice(1)<NL-1)c.append(btn('Next lesson',()=>startLesson(+cv.slice(1)+1)))}
 else c.append(btn('Learn more new words',()=>render(true),'primary'));return}
 const d=mode==='Listen'?0:(mode==='Pick'||mode==='Write')?1:+$('dir').value;cur={i,d,open:false};
 c.append(el('div','dim',(S.p[i]?'':'New word · ')+'Lesson '+(Math.floor(i/LN)+1)+' · '+CATS[W[i][2]]));
@@ -190,7 +190,7 @@ function statsPage(){const v=$('view'),ids=Object.keys(S.p).map(Number);let R=0,
 const t=el('div','tiles');[['Practised',ids.length],['Well known',ids.filter(i=>S.p[i][0]>=4).length],['Right answers',R],['Wrong answers',Wr],['Success rate',R+Wr?Math.round(100*R/(R+Wr))+' %':'–']].forEach(([n,x])=>{const d=el('div');d.append(el('b','',x),el('span','dim',n));t.append(d)});v.append(t);
 v.append(el('h2','','Last 14 days'));const days=[...Array(14).keys()].map(k=>{const d=new Date();d.setDate(d.getDate()-13+k);return[d,S.hist[dkey(d)]||[0,0]]});
 const max=Math.max(1,...days.map(x=>x[1][0]+x[1][1])),ch=el('div','days');days.forEach(([d,[r,w]])=>{const col=el('div');col.title=d.toLocaleDateString()+': '+r+' right, '+w+' wrong';const a=el('i'),b=el('i');a.style.height=r/max*85+'%';b.style.height=w/max*85+'%';col.append(a,b,el('span','dim',d.getDate()));ch.append(col)});v.append(ch,el('div','dim','Green: right. Red: wrong.'));
-gstats(v);v.append(el('h2','','Lessons'),el('div','dim','Tap a lesson to study it. Solid border: going well. Dashed: needs practice. Double: difficult.'));const g=el('div','grid');
+const sv=Object.values(S.s||{}),sR=sv.reduce((a,x)=>a+x[0],0),sW=sv.reduce((a,x)=>a+x[1],0);v.append(el('h2','','Sentences'),el('div','dim',sR+sW?sv.length+' practised · '+sR+' right, '+sW+' wrong':'Not practised yet'));gstats(v);v.append(el('h2','','Lessons'),el('div','dim','Tap a lesson to study it. Solid border: going well. Dashed: needs practice. Double: difficult.'));const g=el('div','grid');
 for(let l=0;l<NL;l++){const k=lessonIds(l).filter(i=>S.p[i]);let cls='';if(k.length){let r=0,w=0;k.forEach(i=>{const x=rw(i);r+=x[0];w+=x[1]});const q=r+w?w/(r+w):0;cls=q>.4?'l3':q>.15?'l2':'l1'}
 const b=btn(l+1,()=>{mode='Cards';$('src').value='study';tabs();setScope('l'+l)},cls);b.title=k.length+' of '+lessonIds(l).length+' practised';g.append(b)}v.append(g);
 const hard=ids.filter(i=>rw(i)[1]>0).sort((a,b)=>diff(b)-diff(a)||rw(b)[1]-rw(a)[1]).slice(0,30);
@@ -457,22 +457,73 @@ const li=el('li'),s=el('span');s.append(el('b','',TOPICS[t].name),el('div','dim'
 const hard=Object.values(GD).flat().filter(it=>gs(it.key)[1]>0).sort((a,b)=>gs(b.key)[1]-gs(a.key)[1]).slice(0,10);
 if(hard.length){v.append(el('h2','','Grammar to repeat'));const h=el('ul');hard.forEach(it=>h.append(el('li','',it.ch?it.ch.join(' '):it.forms.map((x,s)=>show(it,s,x[0])).join(', '))));v.append(h)}}
 
+/* sentence training */
+let sr=null;
+const words_=s=>s.split(/\s+/).map(w=>w.replace(/[.,!?;:"„“”«»()…]/g,'')).filter(w=>w&&w!=='–');
+const same=(a,b)=>words_(a).join(' ').toLowerCase()===words_(b).join(' ').toLowerCase();
+const ss=i=>(S.s&&S.s[i])||[0,0];
+function smark(i,ok,back){S.s=S.s||{};const o=ss(i);S.s[i]=ok?[o[0]+1,o[1]-(back?1:0)]:[o[0],o[1]+1];const d=dkey(),h=S.hist[d]||[0,0];if(back){h[0]++;h[1]--}else h[ok?0:1]++;S.hist[d]=h;save()}
+function sstart(){let p=pool().filter(i=>W[i][5]&&st(i));if($('cat').value==='a'){const k=p.filter(i=>S.p[i]||S.s?.[i]);p=k.length?k:p.slice(0,20)}
+const w=i=>{const[r,x]=ss(i);return((x+1)/(r+x+2))**2};
+sr={list:p.map(i=>[i,Math.random()**(1/w(i))]).sort((a,b)=>b[1]-a[1]).slice(0,20).map(x=>({i:x[0]})),right:0,done:0}}
+function pad(v){const cv=el('canvas');cv.setAttribute('aria-label','Writing area');cv.style.height='170px';v.append(cv);
+const r=cv.getBoundingClientRect(),k=window.devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;const x=cv.getContext('2d');x.scale(k,k);x.lineWidth=3;x.lineCap=x.lineJoin='round';x.strokeStyle=getComputedStyle(document.body).color;
+let on=false;const o={drawn:false,cv,clear(){o.drawn=false;x.clearRect(0,0,cv.width,cv.height)}},pos=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+['touchstart','touchmove','touchend'].forEach(n=>cv.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+cv.onpointerdown=e=>{e.preventDefault();getSelection()?.removeAllRanges();on=true;o.drawn=true;cv.setPointerCapture(e.pointerId);const[a,b]=pos(e);x.beginPath();x.moveTo(a,b);x.lineTo(a+.1,b);x.stroke()};
+cv.onpointermove=e=>{if(!on)return;const[a,b]=pos(e);x.lineTo(a,b);x.stroke()};cv.onpointerup=cv.onpointercancel=()=>on=false;return o}
+function sdone(q,ok,v,c,own){const i=q.i,s=W[i][5];sound(ok);smark(i,ok);sr.done++;if(ok)sr.right++;else if(!q.again)sr.list.push({i,again:true});
+const mark=el('div','word '+(ok?'good':'bad'),ok?'✓ Right':'✗ Wrong');c.append(mark,el('div','sent',s),el('div','dim',st(i)),el('div','dim','Word: '+nw(i)+' · '+tr(i)));
+c.append(btn('▶ Listen',()=>say(s)));if($('auto').checked){clearTimeout(timer);timer=setTimeout(()=>say(s),450)}
+if(!ok&&own){const b=btn('My answer is also correct',()=>{b.remove();smark(i,true,true);sr.right++;const k=sr.list.findIndex((x,n)=>n>0&&x.i===i);if(k>0)sr.list.splice(k,1);mark.className='word good';mark.textContent='✓ Counted as right'});v.append(b)}
+const n=btn('Next',()=>{sr.list.shift();render()},'primary');v.append(n);n.scrollIntoView({block:'nearest'})}
+function sentences(){const v=$('view');v.style.display='flex';if(!sr)sstart();
+const c=el('div');c.id='card';v.append(c);
+if(!sr.list.length){c.append(el('div','word','Ferdig!'),el('div','',sr.right+' of '+sr.done+' right'));v.append(btn('Practise again',()=>{sr=null;render()},'primary'));
+const x=$('cat').value;if(x[0]==='l'&&+x.slice(1)<NL-1)v.append(btn('Next lesson',()=>startLesson(+x.slice(1)+1)));return}
+const q=sr.list[0],i=q.i,s=W[i][5],kind=$('skind').value;
+c.append(el('div','dim',sr.list.length+' left · Lesson '+(Math.floor(i/LN)+1)));
+if(kind==='listen'){c.append(btn('▶ Play sentence',()=>say(s),'primary'));if($('auto').checked)say(s)}else c.append(el('div','ans',st(i)));
+if(kind!=='write'){const all=words_(s),got=[],used=[],out=el('div','sent');c.append(out);const box=el('div','letters');v.append(box);
+const paint=()=>out.textContent=got.join(' ')+' …';paint();
+const order=shuffle(all.slice());for(let n=0;n<9&&order.join(' ')===all.join(' ')&&new Set(all).size>1;n++)shuffle(order);
+const undo=btn('⌫ Undo',()=>{const b=used.pop();if(b){b.hidden=false;got.pop();paint()}}),skip=btn("I don't know",()=>{undo.remove();skip.remove();box.remove();out.remove();sdone(q,false,v,c)});
+const row=el('div','row');row.append(undo,skip);v.append(row);
+order.forEach(w=>box.append(btn(w,e=>{const b=e.currentTarget;b.hidden=true;used.push(b);got.push(w);paint();if(used.length===all.length){row.remove();box.remove();sdone(q,same(got.join(' '),s),v,c,true)}})));return}
+if($('pen').value==='pen'){const p=pad(v),row=el('div','row');row.append(btn('Clear',p.clear),btn('Check',()=>{row.remove();p.cv.onpointerdown=null;if(!p.drawn)return sdone(q,false,v,c);
+const a=el('div','sent',s),g=el('div','row');c.append(a);g.append(btn("✗ Didn't know",()=>{g.remove();a.remove();sdone(q,false,v,c)}),btn('✓ Knew it',()=>{g.remove();a.remove();sdone(q,true,v,c)},'primary'));v.append(g);g.scrollIntoView({block:'nearest'})},'primary'));v.append(row,el('div','dim','Not sure? Tap Check with nothing written.'))}
+else{const f=el('form'),inp=el('input');inp.id='typed';inp.setAttribute('aria-label','Your sentence in Norwegian');inp.autocomplete='off';inp.autocapitalize='sentences';inp.spellcheck=false;inp.setAttribute('autocorrect','off');inp.style.cssText='width:100%;box-sizing:border-box;font-size:20px';
+const row=el('div','row');['æ','ø','å'].forEach(ch=>row.append(btn(ch,()=>{inp.setRangeText(ch,inp.selectionStart,inp.selectionEnd,'end');inp.focus()})));row.append(el('button','primary','Check'));row.style.marginTop='8px';f.append(inp,row);v.append(f,el('div','dim','Not sure? Tap Check with nothing written.'));
+f.onsubmit=e=>{e.preventDefault();if(inp.readOnly)return;inp.readOnly=true;row.remove();sdone(q,same(inp.value,s),v,c,!!words_(inp.value).length)};inp.focus({preventScroll:true})}}
+/* lessons and backup */
+function startLesson(n){$('cat').value='l'+n;S.set.cat='l'+n;$('src').value='study';S.set.src='study';save();reset();
+const p=pool(),now=Date.now();if(p.every(i=>S.p[i]&&S.p[i][1]>now))retry=shuffle(p.slice()).map(i=>({i,at:0}));render();scrollTo(0,0)}
+function say_(t){$('msg').textContent=t}
+function copyBackup(){const t=JSON.stringify(S),ok=()=>say_('Backup copied. Paste it somewhere safe, such as Notes.');
+const old=()=>{const a=el('textarea');a.value=t;a.style.cssText='position:fixed;left:-999px';a.readOnly=true;document.body.append(a);a.select();a.setSelectionRange(0,t.length);let done=false;try{done=document.execCommand('copy')}catch(e){}a.remove();done?ok():say_('Copying is not allowed here.')};
+navigator.clipboard?.writeText?navigator.clipboard.writeText(t).then(ok,old):old()}
+function offerRestore(t){$('ask').innerHTML='';let x;try{x=JSON.parse(t);if(x.v===2)x=x.profiles[x.cur];if(!x.p||typeof x.p!=='object')throw 0}catch(e){say_('The clipboard does not contain a valid backup.');return}
+say_('');const row=el('div','row');$('ask').append(el('div','','Replace the progress of profile "'+DB.cur+'" with the backup ('+Object.keys(x.p).length+' words practised)?'),row);
+row.append(btn('Cancel',()=>{$('ask').innerHTML=''}),btn('Yes, restore',()=>{DB.profiles[DB.cur]=Object.assign(blank(),x);save();load();$('ask').innerHTML='';say_('Progress restored.')},'primary'))}
+function restoreBackup(){const manual=()=>{$('ask').innerHTML='';const i=el('input');i.type='password';i.setAttribute('aria-label','Paste backup here');i.placeholder='Tap here and choose Paste';i.style.width='100%';i.oninput=()=>offerRestore(i.value);$('ask').append(i);say_('This browser does not let the app read the clipboard. Paste into the box instead.')};
+navigator.clipboard?.readText?navigator.clipboard.readText().then(offerRestore,manual):manual()}
+
 /* setup */
 ['selectstart','contextmenu','dblclick'].forEach(t=>document.addEventListener(t,e=>{if(document.body.classList.contains('writing')&&!e.target.closest?.('input,textarea'))e.preventDefault()}));
 $('fx').addEventListener('change',()=>sound(true));
-function reset(){gr=null;retry=[];queue=[];recent=[];last=-1;lesson=-1}
+function reset(){sr=null;gr=null;retry=[];queue=[];recent=[];last=-1;lesson=-1}
 function setScope(x){$('cat').value=x;S.set.cat=x;save();reset();render()}
 function tabs(){[...$('tabs').children].forEach(b=>b.classList.toggle('on',b.textContent===mode))}
-['Cards','Quiz','Pick','Write','Listen','List','Grammar','Stats'].forEach(m=>$('tabs').append(btn(m,()=>{mode=m;tabs();render()})));
+['Cards','Quiz','Pick','Write','Listen','Sentences','List','Grammar','Stats'].forEach(m=>$('tabs').append(btn(m,()=>{mode=m;tabs();render()})));
 const sel=$('cat');sel.append(new Option('All words','a'));
 const g1=el('optgroup');g1.label='Lessons of 20';for(let l=0;l<NL;l++)g1.append(new Option('Lesson '+(l+1)+' · '+CATS[W[l*LN][2]],'l'+l));
 const g2=el('optgroup');g2.label='Themes';CATS.forEach((c,i)=>g2.append(new Option(c,'t'+i)));sel.append(g1,g2);
-const SEL={lang:'0',src:'study',cat:'a',dir:'0',pen:'pen',rate:'0.85',newn:'20'},CHK=['art','auto','fx'];
+const SEL={lang:'0',src:'study',cat:'a',dir:'0',pen:'pen',skind:'build',rate:'0.85',newn:'20'},CHK=['art','auto','fx'];
 function load(){S=DB.profiles[DB.cur];Object.assign(S,Object.assign(blank(),S));
 for(const k in SEL)$(k).value=S.set[k]??SEL[k];CHK.forEach(k=>$(k).checked=S.set[k]??true);
 $('user').innerHTML='';Object.keys(DB.profiles).forEach(n=>$('user').append(new Option(n,n)));$('user').value=DB.cur;
 $('udel').textContent='Delete profile';$('udel').disabled=Object.keys(DB.profiles).length<2;reset();voices();render()}
-['lang','src','cat','dir','pen'].forEach(k=>$(k).onchange=()=>{S.set[k]=$(k).value;save();reset();render()});
+['lang','src','cat','dir','pen','skind'].forEach(k=>$(k).onchange=()=>{S.set[k]=$(k).value;save();reset();render()});
 ['voice','rate','newn'].forEach(k=>$(k).onchange=()=>{S.set[k]=$(k).value;save()});
 CHK.forEach(k=>$(k).onchange=()=>{S.set[k]=$(k).checked;save();if(k==='art')render()});
 $('q').oninput=list;
@@ -482,9 +533,7 @@ if(Object.hasOwn(DB.profiles,n)){$('msg').textContent='That name already exists.
 if(n==='__proto__')return;DB.profiles[n]=blank();DB.cur=n;$('uname').value='';save();load();$('msg').textContent='Profile added.'};
 $('udel').onclick=()=>{const b=$('udel');if(b.textContent==='Delete profile'){b.textContent='Really delete '+DB.cur+'?';setTimeout(()=>b.textContent='Delete profile',4000);return}
 delete DB.profiles[DB.cur];DB.cur=Object.keys(DB.profiles)[0];save();load()};
-$('exp').onclick=()=>{$('code').value=JSON.stringify(S);$('code').select();const fail=()=>$('msg').textContent='Select and copy the code.';
-if(navigator.clipboard)navigator.clipboard.writeText($('code').value).then(()=>$('msg').textContent='Copied.',fail);else fail()};
-$('imp').onclick=()=>{try{let x=JSON.parse($('code').value);if(x.v===2)x=x.profiles[x.cur];if(!x.p)throw 0;DB.profiles[DB.cur]=Object.assign(blank(),x);save();load();$('msg').textContent='Progress restored.'}catch(e){$('msg').textContent='That code is not valid. Paste the whole backup code.'}};
+$('exp').onclick=copyBackup;$('imp').onclick=restoreBackup;
 if(syn)syn.onvoiceschanged=voices;
 tabs();load();
 </script>

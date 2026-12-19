@@ -56,6 +56,7 @@ canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <label><input type="checkbox" id="auto" checked> Read words and sentences automatically</label><br>
 <label><input type="checkbox" id="fx" checked> Right and wrong sounds</label>
 <div class="row"><select id="voice" aria-label="Voice"></select><select id="rate" aria-label="Speed"><option value="0.6">Slow</option><option value="0.85" selected>Normal</option><option value="1">Fast</option></select></div>
+<label><input type="checkbox" id="vall"> Show all voices (if a Norwegian voice is missing)</label>
 <div id="vnote" class="dim"></div>
 <div class="row"><select id="newn" aria-label="New words per day"><option>10</option><option selected>20</option><option>40</option><option>80</option></select><span class="dim">new words per day</span></div>
 <div class="dim">Profiles and progress are saved in this browser only. To back up a profile or move it to another device, copy it to the clipboard and restore it there.</div>
@@ -81,13 +82,14 @@ const nw=i=>{const w=W[i][0].replace(/ \(.*?\)/g,'');return $('art').checked?w:w
 const F=(i,side)=>side?tr(i):nw(i);
 /* speech and sound */
 const syn=window.speechSynthesis;
+const isNo=v=>/^(nb|no|nn|nob|nor|nno)([-_]|$)/i.test(v.lang||'')||/norw|norsk|bokm|nynorsk|piper|\b(nora|henrik|finn|iselin)\b/i.test(v.name||'');
 function voices(){if(!syn){$('vnote').textContent='This browser cannot read aloud.';return}
-const v=syn.getVoices().filter(v=>/^(nb|no|nn)([-_]|$)/i.test(v.lang));
-$('voice').innerHTML='';(v.length?v.map(x=>x.name):['Default voice']).forEach(n=>$('voice').append(el('option','',n)));
+const all=syn.getVoices(),no=all.filter(isNo),v=$('vall').checked?all:no;
+$('voice').innerHTML='';(v.length?v:[{name:'Default voice',lang:''}]).forEach(x=>{const o=el('option','',x.name+(x.lang?' ('+x.lang+')':''));o.value=x.name;$('voice').append(o)});
 if(v.some(x=>x.name===S.set.voice))$('voice').value=S.set.voice;
-$('vnote').textContent=v.length?'For better sound, download an enhanced Norwegian voice in your device settings, then pick it here.':'No Norwegian voice found. Download "Norwegian Bokmål" in your device settings, then reopen this page.'}
+$('vnote').textContent=(no.length?no.length+' Norwegian voice'+(no.length>1?'s':'')+' found. ':'No Norwegian voice found. ')+(all.length?'':'The browser has not listed any voices yet. ')+'If your Piper voices are missing, tick "Show all voices" and pick one; the app will use it for Norwegian text.'}
 function say(...texts){if(!syn)return;clearTimeout(timer);syn.cancel();texts.forEach(t=>{if(!t)return;const u=new SpeechSynthesisUtterance(t);u.lang='nb-NO';u.rate=+$('rate').value;
-const v=syn.getVoices().find(v=>v.name===$('voice').value);if(v)u.voice=v;syn.speak(u)})}
+const v=syn.getVoices().find(v=>v.name===$('voice').value);if(v){u.voice=v;u.lang=v.lang||'nb-NO'}syn.speak(u)})}
 function tone(notes,square){const R=22050,n=Math.round(R*.32),b=new Uint8Array(44+n*2),d=new DataView(b.buffer),txt=(o,s)=>[...s].forEach((c,k)=>b[o+k]=c.charCodeAt(0));
 txt(0,'RIFF');d.setUint32(4,36+n*2,true);txt(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,R,true);d.setUint32(28,R*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);txt(36,'data');d.setUint32(40,n*2,true);
 for(let k=0;k<n;k++){let v=0;for(const[f,t]of notes){const x=k/R-t;if(x>=0&&x<.18){const s=Math.sin(2*Math.PI*f*x);v+=(square?Math.sign(s)*.25:s*.6)*Math.min(1,x*200)*Math.pow(.01,x/.18)}}d.setInt16(44+k*2,Math.max(-1,Math.min(1,v))*32767,true)}
@@ -520,10 +522,11 @@ const g1=el('optgroup');g1.label='Lessons of 20';for(let l=0;l<NL;l++)g1.append(
 const g2=el('optgroup');g2.label='Themes';CATS.forEach((c,i)=>g2.append(new Option(c,'t'+i)));sel.append(g1,g2);
 const SEL={lang:'0',src:'study',cat:'a',dir:'0',pen:'pen',skind:'build',rate:'0.85',newn:'20'},CHK=['art','auto','fx'];
 function load(){S=DB.profiles[DB.cur];Object.assign(S,Object.assign(blank(),S));
-for(const k in SEL)$(k).value=S.set[k]??SEL[k];CHK.forEach(k=>$(k).checked=S.set[k]??true);
+for(const k in SEL)$(k).value=S.set[k]??SEL[k];CHK.forEach(k=>$(k).checked=S.set[k]??true);$('vall').checked=!!S.set.vall;
 $('user').innerHTML='';Object.keys(DB.profiles).forEach(n=>$('user').append(new Option(n,n)));$('user').value=DB.cur;
 $('udel').textContent='Delete profile';$('udel').disabled=Object.keys(DB.profiles).length<2;reset();voices();render()}
 ['lang','src','cat','dir','pen','skind'].forEach(k=>$(k).onchange=()=>{S.set[k]=$(k).value;save();reset();render()});
+$('vall').onchange=()=>{S.set.vall=$('vall').checked;save();voices()};
 ['voice','rate','newn'].forEach(k=>$(k).onchange=()=>{S.set[k]=$(k).value;save()});
 CHK.forEach(k=>$(k).onchange=()=>{S.set[k]=$(k).checked;save();if(k==='art')render()});
 $('q').oninput=list;
